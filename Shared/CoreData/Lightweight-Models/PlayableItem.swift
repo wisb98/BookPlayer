@@ -206,6 +206,29 @@ public final class PlayableItem: NSObject, Identifiable {
     return self.chapters[self.chapters.index(before: position)]
   }
 
+  /// Chapters from the current one to the end, counting it
+  public var chaptersLeft: Int {
+    guard
+      let currentChapter,
+      let position = self.position(of: currentChapter)
+    else { return 0 }
+
+    return self.chapters.count - position
+  }
+
+  /// Book time from here to the end of `count` chapters, counting the current one
+  public func timeUntilEnd(ofChapters count: Int) -> TimeInterval {
+    guard
+      let currentChapter,
+      let position = self.position(of: currentChapter),
+      count > 0
+    else { return 0 }
+
+    let last = self.chapters[min(position + count, self.chapters.count) - 1]
+
+    return max(last.end - self.currentTime, 0)
+  }
+
   /// Where `chapter` sits in `chapters`.
   ///
   /// `PlayableChapter.index` is display metadata produced by several sources (embedded chapter

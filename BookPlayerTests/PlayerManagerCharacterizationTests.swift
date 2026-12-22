@@ -412,6 +412,31 @@ final class PlayerManagerCharacterizationTests: XCTestCase {
     XCTAssertTrue(player.preciseSeekTargets.isEmpty)
   }
 
+  /// Several chapters: playing into the next one counts down, and only the last one's end pauses
+  func testAChapterCountTimerPausesAtTheEndOfItsLastChapter() async throws {
+    try await loadAndPlay(singleFileBook())
+    SleepTimer.shared.setTimer(.endOfChapters(2))
+
+    player.crossBoundary(at: 50)
+    XCTAssertEqual(player.pauseCalls, 0, "the first chapter's end doesn't pause")
+
+    player.reportedTime = 50.3
+    player.fireTick()
+
+    XCTAssertEqual(player.pauseCalls, 0)
+    XCTAssertEqual(SleepTimer.shared.state, .endOfChapter, "one chapter left")
+  }
+
+  func testSkippingAChapterDoesNotUseUpTheCount() async throws {
+    try await loadAndPlay(singleFileBook())
+    SleepTimer.shared.setTimer(.endOfChapters(2))
+
+    sut.skipToNextChapter()
+
+    XCTAssertEqual(player.pauseCalls, 0)
+    XCTAssertEqual(SleepTimer.shared.state, .endOfChapters(2))
+  }
+
   /// Scenario 11 without the timer: a crossing changes nothing, and the tick moves the chapter as before
   func testWithoutTheEndOfChapterTimerACrossingChangesNothing() async throws {
     try await loadAndPlay(singleFileBook())

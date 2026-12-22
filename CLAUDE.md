@@ -510,8 +510,10 @@ The four skip-interval statics are `nonisolated`.
 - **`MPRemoteCommandCenter`** targets are wired **once** in `AppDelegate.setupMPRemoteCommands()`
   (play/pause/toggle, skip fwd/back, change-position); re-adding targets duplicates actions.
   `MPNowPlayingInfoCenter` is pushed after every relevant mutation.
-- `SleepTimer.swift` is a **singleton** (`.shared`) with `@Published state` (`.off / .countdown / .endOfChapter`).
-  Countdown uses a `Timer.publish` subscription; `.endOfChapter` observes `.chapterChange`/`.bookEnd`. `reset()`
+- `SleepTimer.swift` is a **singleton** (`.shared`) with `@Published state` (`.off / .countdown / .endOfChapters(count)`; `.endOfChapter` is a count of 1).
+  Countdown uses a `Timer.publish` subscription; `.endOfChapters` observes `.chapterChange`/`.bookEnd`. A chapter
+  change ends it only on its last chapter; earlier ones are counted by `chapterFinished()`, which `PlayerManager`
+  calls only when playback itself moves to the next chapter, so skips and book loads don't use up the count. `reset()`
   cancels the subscription and removes observers, and `setTimer` always resets first. It emits three publishers
   consumed by `PlayerManager` (threshold volume-fade, end→pause, turned-on→`.sleep` bookmark; shake-to-resume via
   `PlayerPlatform`, `ShakeMotionService` on iOS, none on the watch).

@@ -107,3 +107,80 @@ struct DurationPickerPopover: View {
     .presentationCompactAdaptation(.popover)
   }
 }
+
+/// Sleep at the end of a number of chapters, shown in the same popover as the custom sleep timer
+struct ChapterCountPickerPopover: View {
+  @Environment(\.dismiss) var dismiss
+  @EnvironmentObject private var theme: ThemeViewModel
+
+  let maximum: Int
+  let durationDescription: (Int) -> String
+  let onConfirm: (Int) -> Void
+
+  @State private var count = 1
+
+  var body: some View {
+    VStack(spacing: Spacing.S) {
+      HStack(spacing: Spacing.S) {
+        VStack(alignment: .leading) {
+          Text(title)
+            .bpFont(.headline)
+          if count > 1 {
+            Text("sleep_chapters_includes_title".localized)
+              .bpFont(.subheadline)
+          }
+          Text(String.localizedStringWithFormat("sleep_time_description".localized, durationDescription(count)))
+            .bpFont(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        stepButton("minus", label: "sleep_chapters_remove_title", isDisabled: count <= 1) {
+          count -= 1
+        }
+        stepButton("plus", label: "sleep_chapters_add_title", isDisabled: count >= maximum) {
+          count += 1
+        }
+      }
+
+      Button {
+        onConfirm(count)
+        dismiss()
+      } label: {
+        Text("sleep_start_title".localized)
+          .fontWeight(.semibold)
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glassProminent)
+      .controlSize(.large)
+      .tint(theme.linkColor)
+    }
+    .frame(width: 300)
+    .padding(Spacing.S)
+    .presentationCompactAdaptation(.popover)
+  }
+
+  private var title: String {
+    return count > 1
+      ? String.localizedStringWithFormat("sleep_chapters_end_title".localized, count)
+      : "sleep_chapter_end_title".localized
+  }
+
+  private func stepButton(
+    _ icon: String,
+    label: String,
+    isDisabled: Bool,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      Image(systemName: icon)
+        .frame(width: 44, height: 44)
+        .overlay(Circle().stroke(theme.separatorColor))
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .disabled(isDisabled)
+    .opacity(isDisabled ? 0.4 : 1)
+    .accessibilityLabel(label.localized)
+    .accessibilityValue(title)
+  }
+}

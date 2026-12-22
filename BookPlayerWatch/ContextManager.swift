@@ -152,8 +152,8 @@ class ContextManager: ObservableObject, BPLogger {
     switch state {
     case .off:
       payload["seconds"] = "-1" as AnyObject
-    case .endOfChapter:
-      payload["seconds"] = "-2" as AnyObject
+    case .endOfChapters(let count):
+      payload["seconds"] = "\(-1 - count)" as AnyObject
     case .countdown(let timeInterval):
       payload["seconds"] = "\(timeInterval)" as AnyObject
     }

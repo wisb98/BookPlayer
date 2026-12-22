@@ -992,8 +992,13 @@ public final class PlayerManager: NSObject, PlayerManagerProtocol, ObservableObj
       newChapter != currentItem.currentChapter,
       !currentItem.isBoundBook || newChapter.chapterOffset != 0
     {
+      let playedIntoNext = newChapter == currentItem.nextChapter(after: currentItem.currentChapter)
       /// Avoid setting the same chapter, as it would publish an update event
       currentItem.currentChapter = newChapter
+      /// After the change, so reaching the last chapter doesn't end the timer at its start
+      if playedIntoNext {
+        SleepTimer.shared.chapterFinished()
+      }
     }
 
     updatePlaybackTime(item: currentItem, time: currentTime)
@@ -1923,6 +1928,12 @@ extension PlayerManager {
     guard let currentItem = self.currentItem else { return }
 
     let endOfChapterActive = SleepTimer.shared.state == .endOfChapter
+    let chapterTimerActive: Bool
+    if case .endOfChapters = SleepTimer.shared.state {
+      chapterTimerActive = true
+    } else {
+      chapterTimerActive = false
+    }
 
     if currentItem.chapters.last == currentItem.currentChapter {
       if UserDefaults.standard.bool(
@@ -1931,6 +1942,7 @@ extension PlayerManager {
         updatePlaybackTime(item: currentItem, time: 0)
         let firstChapter = currentItem.chapters.first!
         currentItem.currentChapter = firstChapter
+        SleepTimer.shared.chapterFinished()
         loadChapterMetadata(firstChapter, intent: endOfChapterActive ? .idle : .wantsToPlay(.system))
       } else {
         self.libraryService.setLibraryLastBook(with: nil)
@@ -1940,7 +1952,7 @@ extension PlayerManager {
         /// Arm the review prompt; `ReviewPromptService` evaluates eligibility when consumed
         UserDefaults.standard.set(true, forKey: Constants.UserDefaults.pendingReviewPrompt)
 
-        self.playNextItem(autoPlayed: true, shouldAutoplay: !endOfChapterActive)
+        self.playNextItem(autoPlayed: true, shouldAutoplay: !chapterTimerActive)
 
         NotificationCenter.default.post(name: .bookEnd, object: nil)
       }
@@ -1954,6 +1966,7 @@ extension PlayerManager {
         )
       else { return }
       currentItem.currentChapter = nextChapter
+      SleepTimer.shared.chapterFinished()
       loadChapterMetadata(nextChapter, intent: endOfChapterActive ? .idle : .wantsToPlay(.system))
     }
   }
@@ -2055,7 +2068,7 @@ extension PlayerManager {
   private func handleSleepTimerEndEvent(_ state: SleepTimerState) {
     pause()
 
-    if state == .endOfChapter {
+    if case .endOfChapters = state {
       bindShakeObserver()
     }
   }

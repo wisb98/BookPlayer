@@ -35,8 +35,10 @@ struct PlaybackFullControlsView: View {
     switch state {
     case .off:
       timerState = "player_sleep_title".localized
-    case .endOfChapter:
-      timerState = "sleep_alert_description".localized
+    case .endOfChapters(let count):
+      timerState = count > 1
+        ? String.localizedStringWithFormat("sleep_chapters_description".localized, count)
+        : "sleep_alert_description".localized
     case .countdown(let seconds):
       let formattedTime = timerStateFormatter.string(from: seconds) ?? ""
       timerState = String.localizedStringWithFormat(

@@ -36,6 +36,8 @@ final class PlayerViewModel: ObservableObject {
   @Published var lastBookmark: SimpleBookmark?
   @Published var sheetStyle: PlayerSheetStyle?
   @Published var showsCustomSleepTimer = false
+  /// Whether the sleep timer popover asks for a number of chapters instead of a duration
+  var picksSleepChapters = false
   @Published var displaySheet = false
   @Published var showButtonFreeScreen = false
   /// Whether the current chapter's file is a video (drives the video surface + fullscreen button)
@@ -161,9 +163,9 @@ final class PlayerViewModel: ObservableObject {
         case .off:
           sleepText = nil
           sleepAccessibilityLabel = nil
-        case .endOfChapter:
+        case .endOfChapters(let count):
           sleepText = "active_title".localized
-          sleepAccessibilityLabel = "sleep_alert_description".localized
+          sleepAccessibilityLabel = self.chapterTimerDescription(count)
         case .countdown(let seconds):
           sleepText = durationFormatter.string(from: seconds)
           sleepAccessibilityLabel = String.localizedStringWithFormat(
@@ -524,6 +526,24 @@ final class PlayerViewModel: ObservableObject {
     }
   }
   
+  private func chapterTimerDescription(_ count: Int) -> String {
+    return count > 1
+      ? String.localizedStringWithFormat("sleep_chapters_description".localized, count)
+      : "sleep_alert_description".localized
+  }
+
+  /// Listening time, at the current speed, until a timer of `count` chapters would pause
+  func sleepDurationDescription(ofChapters count: Int) -> String {
+    let speed = Double(playerManager.currentSpeed)
+    let bookTime = playerManager.currentItem?.timeUntilEnd(ofChapters: count) ?? 0
+    let formatter = DateComponentsFormatter()
+    formatter.unitsStyle = .abbreviated
+    formatter.allowedUnits = [.hour, .minute, .second]
+    formatter.maximumUnitCount = 2
+
+    return formatter.string(from: bookTime / (speed > 0 ? speed : 1)) ?? ""
+  }
+
   func setSleepTimerAlert() {
     var actions = [BPActionItem]()
 
@@ -547,10 +567,23 @@ final class PlayerViewModel: ObservableObject {
       )
     )
 
+    if (playerManager.currentItem?.chaptersLeft ?? 0) > 1 {
+      actions.append(
+        BPActionItem(
+          title: "sleep_chapters_option_title".localized,
+          handler: { [weak self] in
+            self?.picksSleepChapters = true
+            self?.showsCustomSleepTimer = true
+          }
+        )
+      )
+    }
+
     actions.append(
       BPActionItem(
         title: "sleeptimer_option_custom".localized,
         handler: { [weak self] in
+          self?.picksSleepChapters = false
           self?.showsCustomSleepTimer = true
         }
       )
@@ -562,8 +595,8 @@ final class PlayerViewModel: ObservableObject {
     switch SleepTimer.shared.state {
     case .off, .countdown:
       message = "player_sleep_title".localized
-    case .endOfChapter:
-      message = "sleep_alert_description".localized
+    case .endOfChapters(let count):
+      message = chapterTimerDescription(count)
     }
 
     currentAlertOrigin = .timer

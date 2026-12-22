@@ -176,8 +176,9 @@ class ActionParserService {
     switch seconds {
     case -1:
       SleepTimer.shared.setTimer(.off)
-    case -2:
-      SleepTimer.shared.setTimer(.endOfChapter)
+    /// Bounded: the value comes from a URL, and `Int` traps on one too large for it
+    case -10_000...(-2):
+      SleepTimer.shared.setTimer(.endOfChapters(Int(-seconds) - 1))
     default:
       SleepTimer.shared.setTimer(.countdown(seconds))
     }

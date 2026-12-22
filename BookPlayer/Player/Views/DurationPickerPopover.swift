@@ -107,3 +107,46 @@ struct DurationPickerPopover: View {
     .presentationCompactAdaptation(.popover)
   }
 }
+
+/// Sleep at the end of a number of chapters, shown in the same popover as the custom sleep timer
+struct ChapterCountPickerPopover: View {
+  @Environment(\.dismiss) var dismiss
+  @EnvironmentObject private var theme: ThemeViewModel
+
+  let maximum: Int
+  let durationDescription: (Int) -> String
+  let onConfirm: (Int) -> Void
+
+  @State private var count = 1
+
+  var body: some View {
+    VStack(spacing: Spacing.S) {
+      Text("sleep_chapters_option_title".localized)
+        .bpFont(.headline)
+        .accessibilityAddTraits(.isHeader)
+
+      Stepper(value: $count, in: 1...max(maximum, 1)) {
+        Text(String.localizedStringWithFormat("sleep_chapters_count_title".localized, count))
+          .bpFont(.body)
+      }
+
+      Text(String.localizedStringWithFormat("sleep_time_description".localized, durationDescription(count)))
+        .bpFont(.subheadline)
+
+      Button {
+        onConfirm(count)
+        dismiss()
+      } label: {
+        Text("ok_button".localized)
+          .fontWeight(.semibold)
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glassProminent)
+      .controlSize(.large)
+      .tint(theme.linkColor)
+    }
+    .frame(width: 300)
+    .padding(Spacing.S)
+    .presentationCompactAdaptation(.popover)
+  }
+}

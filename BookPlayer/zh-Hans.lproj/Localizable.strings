@@ -106,6 +106,9 @@
 "player_volume_title" = "音量";
 "player_sleep_title" = "暂停播放";
 "sleep_chapter_option_title" = "当前章节的结尾";
+"sleep_chapters_option_title" = "End of multiple chapters";
+"sleep_chapters_count_title" = "Chapters: %d";
+"sleep_chapters_description" = "Sleeping after %d chapters";
 "player_chapter_description" = "第%d章，共%d章";
 "player_book_remaining_title" = "剩余 %@";
 "chapters_title" = "章节";

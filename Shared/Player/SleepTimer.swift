@@ -15,7 +15,10 @@ import UIKit
 public enum SleepTimerState: Equatable {
   case off
   case countdown(TimeInterval)
-  case endOfChapter
+  /// Pause at the end of this many chapters, counting the one playing
+  case endOfChapters(Int)
+
+  public static let endOfChapter = SleepTimerState.endOfChapters(1)
 }
 
 public final class SleepTimer {
@@ -37,8 +40,9 @@ public final class SleepTimer {
         lastEnabledTimer = -1
       case .countdown(let timeInterval):
         lastEnabledTimer = timeInterval
-      case .endOfChapter:
-        lastEnabledTimer = -2
+      case .endOfChapters(let count):
+        /// -2 is one chapter, as stored before counts existed; -3 is two, and so on
+        lastEnabledTimer = Double(-1 - count)
       }
       UserDefaults.standard.set(
         lastEnabledTimer,
@@ -68,8 +72,8 @@ public final class SleepTimer {
   private init() {
     let lastTimer = UserDefaults.standard.double(forKey: Constants.UserDefaults.lastEnabledTimer)
     switch lastTimer {
-    case -2:
-      lastActiveState = .endOfChapter
+    case ...(-2):
+      lastActiveState = .endOfChapters(Int(-lastTimer) - 1)
     case -1, 0:
       lastActiveState = .off
     default:
@@ -102,7 +106,22 @@ public final class SleepTimer {
     }
   }
 
-  /// Called by either the end of `.countdown` when the timer runs out or by `.endOfChapter` when a chapter or book has finished
+  /// A chapter change only ends the timer on its last chapter. Earlier ones are counted by
+  /// ``chapterFinished()``, so skipping or loading a book doesn't use them up
+  @objc private func chapterChanged() {
+    guard state == .endOfChapter else { return }
+
+    end()
+  }
+
+  /// Called when playback itself moves on to the next chapter
+  func chapterFinished() {
+    guard case .endOfChapters(let count) = state, count > 1 else { return }
+
+    state = .endOfChapters(count - 1)
+  }
+
+  /// Called by either the end of `.countdown` when the timer runs out or by `.endOfChapters` when its last chapter or the book has finished
   @objc private func end() {
     timerEndedPublisher.send(state)
     self.reset()
@@ -126,8 +145,8 @@ public final class SleepTimer {
           self?.update()
         }
       timerTurnedOnPublisher.send(newState)
-    case .endOfChapter:
-      NotificationCenter.default.addObserver(self, selector: #selector(self.end), name: .chapterChange, object: nil)
+    case .endOfChapters:
+      NotificationCenter.default.addObserver(self, selector: #selector(self.chapterChanged), name: .chapterChange, object: nil)
       NotificationCenter.default.addObserver(self, selector: #selector(self.end), name: .bookEnd, object: nil)
       timerTurnedOnPublisher.send(newState)
     }

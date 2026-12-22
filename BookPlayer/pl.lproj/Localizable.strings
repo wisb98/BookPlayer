@@ -106,6 +106,9 @@
 "player_volume_title" = "Głośność";
 "player_sleep_title" = "Wstrzymaj odtwarzanie";
 "sleep_chapter_option_title" = "Koniec bieżącego rozdziału";
+"sleep_chapters_option_title" = "End of multiple chapters";
+"sleep_chapters_count_title" = "Chapters: %d";
+"sleep_chapters_description" = "Sleeping after %d chapters";
 "player_chapter_description" = "Rozdział %d z %d";
 "player_book_remaining_title" = "Pozostało %@";
 "chapters_title" = "Rozdziały";

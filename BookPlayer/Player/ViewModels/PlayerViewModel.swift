@@ -35,9 +35,7 @@ final class PlayerViewModel: ObservableObject {
   @Published var hasPreviousChapter = false
   @Published var lastBookmark: SimpleBookmark?
   @Published var sheetStyle: PlayerSheetStyle?
-  @Published var showsCustomSleepTimer = false
-  /// Whether the sleep timer popover asks for a number of chapters instead of a duration
-  var picksSleepChapters = false
+  @Published var showsSleepTimer = false
   @Published var displaySheet = false
   @Published var showButtonFreeScreen = false
   /// Whether the current chapter's file is a video (drives the video surface + fullscreen button)
@@ -505,24 +503,7 @@ final class PlayerViewModel: ObservableObject {
       case .speed:
         displaySheet(style: .controls)
       case .timer:
-        self.setSleepTimerAlert()
-    }
-  }
-  
-  func getCountdownActions() -> [BPActionItem] {
-    let formatter = DateComponentsFormatter()
-    formatter.unitsStyle = .full
-    formatter.allowedUnits = [.hour, .minute]
-
-    return SleepTimer.shared.intervals.compactMap { interval in
-      guard let formattedDuration = formatter.string(from: interval) else { return nil }
-
-      return BPActionItem(
-        title: String.localizedStringWithFormat("sleep_interval_title".localized, formattedDuration),
-        handler: {
-          SleepTimer.shared.setTimer(.countdown(interval))
-        }
-      )
+        self.showsSleepTimer = true
     }
   }
   
@@ -544,70 +525,6 @@ final class PlayerViewModel: ObservableObject {
     return formatter.string(from: bookTime / (speed > 0 ? speed : 1)) ?? ""
   }
 
-  func setSleepTimerAlert() {
-    var actions = [BPActionItem]()
-
-    actions.append(
-      BPActionItem(
-        title: "sleep_off_title".localized,
-        handler: {
-          SleepTimer.shared.setTimer(.off)
-        }
-      )
-    )
-
-    actions.append(contentsOf: getCountdownActions())
-
-    actions.append(
-      BPActionItem(
-        title: "sleep_chapter_option_title".localized,
-        handler: {
-          SleepTimer.shared.setTimer(.endOfChapter)
-        }
-      )
-    )
-
-    if (playerManager.currentItem?.chaptersLeft ?? 0) > 1 {
-      actions.append(
-        BPActionItem(
-          title: "sleep_chapters_option_title".localized,
-          handler: { [weak self] in
-            self?.picksSleepChapters = true
-            self?.showsCustomSleepTimer = true
-          }
-        )
-      )
-    }
-
-    actions.append(
-      BPActionItem(
-        title: "sleeptimer_option_custom".localized,
-        handler: { [weak self] in
-          self?.picksSleepChapters = false
-          self?.showsCustomSleepTimer = true
-        }
-      )
-    )
-
-    actions.append(BPActionItem.cancelAction)
-
-    let message: String
-    switch SleepTimer.shared.state {
-    case .off, .countdown:
-      message = "player_sleep_title".localized
-    case .endOfChapters(let count):
-      message = chapterTimerDescription(count)
-    }
-
-    currentAlertOrigin = .timer
-    currentAlert = BPAlertContent(
-      title: "",
-      message: message,
-      style: .actionSheet,
-      actionItems: actions
-    )
-  }
-  
   func getListTitleForMoreAction() -> String {
     if UserDefaults.standard.bool(forKey: Constants.UserDefaults.playerListPrefersBookmarks) {
       return "chapters_title".localized

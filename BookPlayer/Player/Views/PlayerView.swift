@@ -259,30 +259,18 @@ private struct PlayerContentView: View {
         sleepText: viewModel.sleepText,
         sleepAccessibilityLabel: viewModel.sleepAccessibilityLabel,
         currentAlert: $viewModel.currentAlert,
-        showsTimerPopover: $viewModel.showsCustomSleepTimer,
+        showsTimerPopover: $viewModel.showsSleepTimer,
         currentAlertOrigin: viewModel.currentAlertOrigin,
         /// Side by side, the buttons stay together in the middle instead of spreading across
         /// the screen's full width
         buttonSpacing: isSideBySide ? 24 : nil,
         onActionTapped: { viewModel.handleButtonTap(media: $0) }
       ) {
-        if viewModel.picksSleepChapters {
-          ChapterCountPickerPopover(
-            maximum: viewModel.playerManager.currentItem?.chaptersLeft ?? 1,
-            durationDescription: viewModel.sleepDurationDescription(ofChapters:)
-          ) { count in
-            SleepTimer.shared.setTimer(.endOfChapters(count))
-          }
-          .environmentObject(theme)
-        } else {
-          DurationPickerPopover(
-            initialDuration: UserDefaults.standard.double(forKey: Constants.UserDefaults.customSleepTimerDuration)
-          ) { seconds in
-            UserDefaults.standard.set(seconds, forKey: Constants.UserDefaults.customSleepTimerDuration)
-            SleepTimer.shared.setTimer(.countdown(seconds))
-          }
-          .environmentObject(theme)
-        }
+        SleepTimerPanel(
+          maximumChapters: viewModel.playerManager.currentItem?.chaptersLeft ?? 1,
+          durationDescription: viewModel.sleepDurationDescription(ofChapters:)
+        )
+        .environmentObject(theme)
       }
       .frame(height: 48)
       .frame(maxWidth: .infinity)

@@ -106,8 +106,14 @@
 "player_volume_title" = "Hlasitost";
 "player_sleep_title" = "Pozastavit přehrávání";
 "sleep_chapter_option_title" = "Konec aktuální kapitoly";
-"sleep_chapters_option_title" = "End of multiple chapters";
-"sleep_chapters_count_title" = "Chapters: %d";
+"sleep_chapter_end_title" = "End of chapter";
+"sleep_chapters_end_title" = "End of %d chapters";
+"sleep_chapters_includes_title" = "Includes your current chapter";
+"sleep_chapters_add_title" = "More chapters";
+"sleep_chapters_remove_title" = "Fewer chapters";
+"sleep_last_timer_title" = "Last timer";
+"sleep_custom_time_title" = "Custom time";
+"sleep_start_title" = "Start timer";
 "sleep_chapters_description" = "Sleeping after %d chapters";
 "player_chapter_description" = "Kapitola %d z %d";
 "player_book_remaining_title" = "Zbývá %@";

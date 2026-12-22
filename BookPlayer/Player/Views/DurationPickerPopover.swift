@@ -59,176 +59,110 @@ struct NativeDurationPicker: View {
   }
 }
 
-/// The sleep timer options, shown from the player's sleep timer button: a sheet on iPhone, and a popover
-/// next to the button on iPad. Presets start at once; the chapter count and custom time are picked first
-/// and then started.
-struct SleepTimerPanel: View {
-  private enum Selection {
-    case chapters, custom
-  }
-
-  @Environment(\.dismiss) private var dismiss
+/// The custom sleep timer, shown as a popover from the player's sleep timer button. A popover sizes
+/// itself to its content, so it grows with Dynamic Type instead of clipping, and on iPad and iPhone Duo
+/// it stays next to the button rather than across the screen. Tapping outside cancels.
+struct DurationPickerPopover: View {
+  @Environment(\.dismiss) var dismiss
   @EnvironmentObject private var theme: ThemeViewModel
 
-  /// Chapters from the current one to the end of the book
-  let maximumChapters: Int
-  /// Listening time until the end of a number of chapters
-  let durationDescription: (Int) -> String
+  var onConfirm: (TimeInterval) -> Void
 
-  @State private var selection: Selection?
-  @State private var chapterCount = 1
-  @State private var customDuration: TimeInterval
+  @State private var selectedDuration: TimeInterval
 
-  init(maximumChapters: Int, durationDescription: @escaping (Int) -> String) {
-    self.maximumChapters = max(maximumChapters, 1)
-    self.durationDescription = durationDescription
-    let stored = UserDefaults.standard.double(forKey: Constants.UserDefaults.customSleepTimerDuration)
-    /// Nothing is stored until a custom timer is set once
-    self._customDuration = State(initialValue: stored > 0 ? stored : 3600)
+  init(initialDuration: TimeInterval, onConfirm: @escaping (TimeInterval) -> Void) {
+    self.onConfirm = onConfirm
+    /// Nothing is stored until a custom timer is set once (and the old sheet could store 0);
+    /// start at an hour rather than at 0, where OK is disabled
+    self._selectedDuration = State(initialValue: initialDuration > 0 ? initialDuration : 3600)
   }
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: Spacing.S) {
-        Text("settings_siri_sleeptimer_title".localized)
-          .bpFont(.headline)
-          .accessibilityAddTraits(.isHeader)
+    VStack(spacing: Spacing.S) {
+      Text("sleeptimer_custom_alert_title".localized)
+        .bpFont(.headline)
+        .accessibilityAddTraits(.isHeader)
 
-        if SleepTimer.shared.state != .off {
-          Button("intent_sleeptimer_cancel".localized) {
-            start(.off)
-          }
-          .foregroundStyle(theme.linkColor)
-        }
+      NativeDurationPicker(duration: $selectedDuration)
+        .frame(width: 300)
+        /// Wheels are shorter in landscape; a fixed height would leave the gap below them
+        .frame(maxHeight: 200)
 
-        presets
-
-        if SleepTimer.shared.lastActiveState != .off {
-          Button {
-            start(SleepTimer.shared.lastActiveState)
-          } label: {
-            valueRow("sleep_last_timer_title".localized, value: description(of: SleepTimer.shared.lastActiveState))
-          }
-          .buttonStyle(.plain)
-        }
-
-        chapterRow
-        customRow
-
-        if let selection {
-          Button {
-            switch selection {
-            case .chapters:
-              start(.endOfChapters(chapterCount))
-            case .custom:
-              UserDefaults.standard.set(customDuration, forKey: Constants.UserDefaults.customSleepTimerDuration)
-              start(.countdown(customDuration))
-            }
-          } label: {
-            Text("sleep_start_title".localized)
-              .fontWeight(.semibold)
-              .frame(maxWidth: .infinity)
-          }
-          .buttonStyle(.glassProminent)
-          .controlSize(.large)
-          .tint(theme.linkColor)
-          /// A zero-length countdown has nothing to time
-          .disabled(selection == .custom && customDuration == 0)
-        }
-      }
-      .padding(Spacing.S)
-      .padding(.top, Spacing.S)
-    }
-    .foregroundStyle(theme.primaryColor)
-    .frame(minWidth: 320, idealWidth: 380, idealHeight: 600)
-    .background(theme.systemBackgroundColor)
-    .presentationCompactAdaptation(.sheet)
-    .presentationDetents([.fraction(0.75), .large])
-    .presentationDragIndicator(.visible)
-  }
-
-  private var presets: some View {
-    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: Spacing.S) {
-      ForEach(SleepTimer.shared.intervals, id: \.self) { interval in
-        Button {
-          start(.countdown(interval))
-        } label: {
-          Text(Measurement(value: interval / 60, unit: UnitDuration.minutes)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided)))
-            .bpFont(.body)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(theme.separatorColor))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-      }
-    }
-  }
-
-  private var chapterRow: some View {
-    HStack(spacing: Spacing.S) {
       Button {
-        selection = .chapters
+        onConfirm(selectedDuration)
+        dismiss()
       } label: {
+        Text("ok_button".localized)
+          .fontWeight(.semibold)
+          .frame(maxWidth: .infinity)
+      }
+      .buttonStyle(.glassProminent)
+      .controlSize(.large)
+      .tint(theme.linkColor)
+      /// A zero-length countdown has nothing to time
+      .disabled(selectedDuration == 0)
+    }
+    .padding(Spacing.S)
+    /// Stays a popover on iPhone instead of turning into a sheet
+    .presentationCompactAdaptation(.popover)
+  }
+}
+
+/// Sleep at the end of a number of chapters, shown in the same popover as the custom sleep timer
+struct ChapterCountPickerPopover: View {
+  @Environment(\.dismiss) var dismiss
+  @EnvironmentObject private var theme: ThemeViewModel
+
+  let maximum: Int
+  let durationDescription: (Int) -> String
+  let onConfirm: (Int) -> Void
+
+  @State private var count = 1
+
+  var body: some View {
+    VStack(spacing: Spacing.S) {
+      HStack(spacing: Spacing.S) {
         VStack(alignment: .leading) {
-          Text(chapterTitle(chapterCount))
+          Text(title)
             .bpFont(.headline)
-          if chapterCount > 1 {
+          if count > 1 {
             Text("sleep_chapters_includes_title".localized)
               .bpFont(.subheadline)
           }
-          if selection == .chapters {
-            Text(String.localizedStringWithFormat("sleep_time_description".localized, durationDescription(chapterCount)))
-              .bpFont(.subheadline)
-          }
+          Text(String.localizedStringWithFormat("sleep_time_description".localized, durationDescription(count)))
+            .bpFont(.subheadline)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(selection == .chapters ? .isSelected : [])
 
-      stepButton("minus", label: "sleep_chapters_remove_title", isDisabled: chapterCount <= 1) {
-        chapterCount -= 1
+        stepButton("minus", label: "sleep_chapters_remove_title", isDisabled: count <= 1) {
+          count -= 1
+        }
+        stepButton("plus", label: "sleep_chapters_add_title", isDisabled: count >= maximum) {
+          count += 1
+        }
       }
-      stepButton("plus", label: "sleep_chapters_add_title", isDisabled: chapterCount >= maximumChapters) {
-        chapterCount += 1
-      }
-    }
-    .modifier(SleepTimerRow(isSelected: selection == .chapters))
-  }
 
-  private var customRow: some View {
-    VStack {
       Button {
-        selection = .custom
+        onConfirm(count)
+        dismiss()
       } label: {
-        valueRowContent("sleep_custom_time_title".localized, value: description(of: .countdown(customDuration)))
+        Text("sleep_start_title".localized)
+          .fontWeight(.semibold)
+          .frame(maxWidth: .infinity)
       }
-      .buttonStyle(.plain)
-
-      if selection == .custom {
-        NativeDurationPicker(duration: $customDuration)
-          .frame(maxHeight: 180)
-      }
+      .buttonStyle(.glassProminent)
+      .controlSize(.large)
+      .tint(theme.linkColor)
     }
-    .modifier(SleepTimerRow(isSelected: selection == .custom))
+    .frame(width: 300)
+    .padding(Spacing.S)
+    .presentationCompactAdaptation(.popover)
   }
 
-  private func valueRow(_ title: String, value: String) -> some View {
-    valueRowContent(title, value: value)
-      .modifier(SleepTimerRow(isSelected: false))
-  }
-
-  private func valueRowContent(_ title: String, value: String) -> some View {
-    HStack {
-      Text(title)
-        .bpFont(.headline)
-      Spacer()
-      Text(value)
-        .bpFont(.subheadline)
-    }
-    .contentShape(Rectangle())
+  private var title: String {
+    return count > 1
+      ? String.localizedStringWithFormat("sleep_chapters_end_title".localized, count)
+      : "sleep_chapter_end_title".localized
   }
 
   private func stepButton(
@@ -237,10 +171,7 @@ struct SleepTimerPanel: View {
     isDisabled: Bool,
     action: @escaping () -> Void
   ) -> some View {
-    Button {
-      action()
-      selection = .chapters
-    } label: {
+    Button(action: action) {
       Image(systemName: icon)
         .frame(width: 44, height: 44)
         .overlay(Circle().stroke(theme.separatorColor))
@@ -250,55 +181,6 @@ struct SleepTimerPanel: View {
     .disabled(isDisabled)
     .opacity(isDisabled ? 0.4 : 1)
     .accessibilityLabel(label.localized)
-    .accessibilityValue(chapterTitle(chapterCount))
-  }
-
-  private func chapterTitle(_ count: Int) -> String {
-    return count > 1
-      ? String.localizedStringWithFormat("sleep_chapters_end_title".localized, count)
-      : "sleep_chapter_end_title".localized
-  }
-
-  private func description(of state: SleepTimerState) -> String {
-    switch state {
-    case .off:
-      return "sleep_off_title".localized
-    case .countdown(let seconds):
-      let formatter = DateComponentsFormatter()
-      formatter.unitsStyle = .abbreviated
-      formatter.allowedUnits = [.hour, .minute]
-      return formatter.string(from: seconds) ?? ""
-    case .endOfChapters(let count):
-      return chapterTitle(count)
-    }
-  }
-
-  private func start(_ state: SleepTimerState) {
-    /// A remembered count can be larger than what this book has left
-    if case .endOfChapters(let count) = state {
-      SleepTimer.shared.setTimer(.endOfChapters(min(count, maximumChapters)))
-    } else {
-      SleepTimer.shared.setTimer(state)
-    }
-    dismiss()
-  }
-}
-
-private struct SleepTimerRow: ViewModifier {
-  @EnvironmentObject private var theme: ThemeViewModel
-  let isSelected: Bool
-
-  func body(content: Content) -> some View {
-    content
-      .padding(Spacing.S)
-      .frame(maxWidth: .infinity, minHeight: 64)
-      .background(
-        RoundedRectangle(cornerRadius: 16)
-          .fill(isSelected ? theme.linkColor.opacity(0.15) : theme.secondarySystemBackgroundColor)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 16)
-          .stroke(isSelected ? theme.linkColor : .clear, lineWidth: 2)
-      )
+    .accessibilityValue(title)
   }
 }

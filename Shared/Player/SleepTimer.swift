@@ -32,7 +32,7 @@ public final class SleepTimer {
   /// Current time left on the timer
   @Published public var state: SleepTimerState = .off
   /// Last manually set sleep timer
-  public private(set) var lastActiveState: SleepTimerState {
+  private var lastActiveState: SleepTimerState {
     didSet {
       let lastEnabledTimer: Double
       switch lastActiveState {
